@@ -1,0 +1,533 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Mod Designer</title>
+<meta name="claude:search" content="Mobile Werkzeug zum Entwerfen von Minecraft-Client-Modulen. Module mit Einstellungen und Tasten anlegen und Java-Code für Fabric-Mods per KI erzeugen lassen. Helles und dunkles Design, läuft auf dem Handy.">
+<meta name="theme-color" content="#14171a">
+<style>
+:root{
+  --bg:#f4f1ea;--surface:#fffdf8;--ink:#1c1f23;--muted:#6d6a63;--line:#dcd6c8;--accent:#b5562c;--danger:#a3322a;
+  box-sizing:border-box;color-scheme:light;
+  padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#14171a;--surface:#1d2126;--ink:#ece8df;--muted:#9b978d;--line:#2d333b;--accent:#e08a58;--danger:#ef7d72;color-scheme:dark;
+}}
+:root[data-theme="dark"]{--bg:#14171a;--surface:#1d2126;--ink:#ece8df;--muted:#9b978d;--line:#2d333b;--accent:#e08a58;--danger:#ef7d72;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-size:var(--fs,16px);line-height:1.45;font-family:system-ui,-apple-system,"Segoe UI",sans-serif}
+header{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--bg);display:flex;align-items:center;justify-content:space-between;padding:14px 16px;border-bottom:1px solid var(--line)}
+h1{margin:0;font-size:18px;font-weight:650;letter-spacing:-.01em}
+main{max-width:640px;margin:0 auto;padding:14px 16px calc(40px + env(safe-area-inset-bottom,0px))}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius,12px);padding:var(--pad,14px);margin-bottom:var(--gap,12px)}
+button{font:inherit;border:0;border-radius:9px;padding:10px 14px;background:var(--accent);color:#fff;cursor:pointer;min-height:40px}
+button.ghost{background:transparent;color:var(--accent);border:1px solid var(--line)}
+button.danger{background:transparent;color:var(--danger);border:1px solid var(--line)}
+button:disabled{opacity:.5;cursor:default}
+input,select,textarea{font:inherit;width:100%;padding:10px 12px;border-radius:9px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+textarea{min-height:76px;resize:vertical;font-size:15px}
+label.f{display:block;font-size:13px;color:var(--muted);margin:12px 0 5px}
+.row{display:flex;gap:10px;align-items:center;justify-content:space-between}
+.muted{color:var(--muted);font-size:14px}
+.chip{display:inline-block;font-size:12px;padding:1px 8px;border-radius:99px;border:1px solid var(--line);color:var(--muted);margin:6px 6px 0 0}
+.item{cursor:pointer}
+.item strong{display:block}
+pre{white-space:pre-wrap;word-break:break-word;background:var(--bg);border:1px solid var(--line);border-radius:9px;padding:10px;font:13px/1.45 ui-monospace,Menlo,monospace;max-height:420px;overflow:auto;margin:0}
+.hidden{display:none!important}
+.switch{position:relative;width:46px;height:26px;flex:none;display:block;margin:0}
+.switch input{opacity:0;width:0;height:0;position:absolute}
+.slider{position:absolute;inset:0;background:var(--line);border-radius:99px;transition:background .2s}
+.slider:before{content:"";position:absolute;width:20px;height:20px;left:3px;top:3px;background:#fff;border-radius:50%;transition:transform .2s}
+.switch input:checked+.slider{background:var(--accent)}
+.switch input:checked+.slider:before{transform:translateX(20px)}
+.note{min-height:20px;font-size:14px;color:var(--muted);margin:8px 2px}
+.stack{display:grid;gap:8px}
+.opts{display:flex;flex-wrap:wrap;gap:8px}
+.opt{font:inherit;font-size:14px;padding:8px 12px;border-radius:9px;border:1px solid var(--line);background:var(--bg);color:var(--ink);min-height:40px;cursor:pointer}
+.opt.on{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+.sw{width:30px;height:30px;min-height:30px;border-radius:50%;border:2px solid var(--line);padding:0}
+.sw.on{outline:2px solid var(--accent);outline-offset:2px}
+h2{font-size:15px;margin:18px 0 8px;font-weight:650}
+#list.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+#list.grid .card{margin:0}
+.sheet{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:20;display:flex;align-items:flex-end;justify-content:center}
+.sheet-box{background:var(--surface);width:100%;max-width:640px;max-height:88vh;overflow:auto;border-radius:18px 18px 0 0;padding:18px 16px calc(18px + env(safe-area-inset-bottom,0px))}
+.status{font-size:13px;color:var(--muted)}
+</style>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-512.png">
+<script>if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js");</script>
+</head>
+<body>
+<header>
+  <h1>Mod Designer</h1>
+  <div class="row" style="gap:8px"><button class="ghost" id="setBtn" aria-label="Einstellungen">⚙</button><button class="ghost" id="newBtn">+ Neu</button></div>
+</header>
+<main>
+  <p class="note" id="note"></p>
+
+  <section id="listView">
+    <div class="card" style="padding:10px"><input id="search" placeholder="Module suchen …"><div class="opts" id="catFilter" style="margin-top:8px"></div></div><div id="list"></div><p class="muted hidden" id="noMatch">Keine Module zu diesem Filter.</p>
+    <p class="muted" id="empty">Noch keine Module. Tippe auf „+ Neues Modul“, um zu starten.</p>
+  </section>
+
+  <section id="editView" class="hidden">
+    <div class="row" style="margin-bottom:10px">
+      <button class="ghost" id="backBtn">← Zurück</button>
+      <div class="row" style="gap:8px"><button class="ghost" id="upBtn" aria-label="Nach oben">↑</button><button class="ghost" id="downBtn" aria-label="Nach unten">↓</button><button class="ghost" id="dupBtn">Duplizieren</button><button class="danger" id="delBtn">Löschen</button></div>
+    </div>
+
+    <div class="card">
+      <label class="f" for="f_tpl">Vorlage</label><select id="f_tpl"><option value="">Keine</option><option value="coords">Koordinaten-Anzeige</option><option value="fps">FPS-Anzeige</option><option value="clock">Uhr im HUD</option></select>
+      <label class="f" for="f_name">Name</label>
+      <input id="f_name" placeholder="z. B. Koordinaten-Anzeige">
+
+      <label class="f" for="f_cat">Kategorie</label>
+      <select id="f_cat">
+        <option>HUD</option><option>Utility</option><option>Render</option>
+        <option>Movement</option><option>Player</option><option>Inventar</option><option>Sonstiges</option>
+      </select>
+
+      <label class="f" for="f_desc">Was soll das Modul tun?</label>
+      <textarea id="f_desc" placeholder="Zeigt die Koordinaten oben links an. Farbe per Einstellung wählbar."></textarea>
+
+      <label class="f" for="f_key">Taste (optional)</label>
+      <input id="f_key" placeholder="z. B. R">
+
+      <label class="f" for="f_settings">Einstellungen, eine pro Zeile: Name | Typ | Standard</label>
+      <textarea id="f_settings" placeholder="farbe | color | #ffffff&#10;skalierung | number | 1.0&#10;sichtbar | boolean | true"></textarea>
+
+      <div class="row" style="margin-top:14px">
+        <span>Beim Start aktiv</span>
+        <label class="switch"><input type="checkbox" id="f_on"><span class="slider"></span></label>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="row">
+        <strong>Java-Code</strong>
+        <button id="genBtn">Mit KI erzeugen</button>
+      </div>
+      <p class="note" id="genStatus"></p>
+      <div id="codeBox" class="hidden stack">
+        <pre id="code"></pre>
+        <div><button class="ghost" id="copyBtn">Code kopieren</button></div>
+      </div>
+    </div>
+
+    <div class="card"><button id="saveBtn" style="width:100%">Speichern</button></div>
+  </section>
+
+  <section class="card" id="keyCard">
+    <strong>KI-Schlüssel</strong>
+    <p class="muted">Nötig für die KI-Funktion außerhalb von claude.ai. Der Schlüssel bleibt nur auf diesem Gerät.</p>
+    <input id="apiKey" type="password" placeholder="sk-ant-…" autocomplete="off">
+    <div class="row" style="margin-top:10px"><button id="keySave">Speichern</button><span class="muted" id="keyState"></span></div>
+  </section>
+
+  <section class="card" id="exportCard">
+    <div class="row">
+      <strong>Export</strong>
+      <button class="ghost" id="exportBtn">Anzeigen</button>
+    </div>
+    <p class="muted">Kopiere den Text und speichere ihn am PC, damit du deine Module nicht verlierst.</p>
+    <pre id="exportBox" class="hidden"></pre>
+    <h2>Module wieder einfügen</h2>
+    <textarea id="impBox" placeholder="Exportierten Text hier einfügen"></textarea>
+    <div style="margin-top:8px"><button class="ghost" id="impBtn">Importieren</button></div>
+  </section>
+</main>
+
+<div class="sheet hidden" id="sheet">
+  <div class="sheet-box">
+    <div class="row"><strong style="font-size:17px">Einstellungen</strong><button class="ghost" id="closeSet">Fertig</button></div>
+    <h2>Design</h2><div class="opts" id="o_theme"></div>
+    <h2>Akzentfarbe</h2><div class="opts" id="o_accent"></div>
+    <h2>Schriftgröße</h2><div class="opts" id="o_font"></div>
+    <h2>Ecken</h2><div class="opts" id="o_radius"></div>
+    <h2>Anordnung</h2><div class="opts" id="o_view"></div>
+    <div class="opts" id="o_density" style="margin-top:8px"></div>
+    <h2>Sortierung</h2><div class="opts" id="o_sort"></div>
+    <p class="status" style="margin-top:10px">Bei „Manuell“ bestimmen die Pfeile in einem Modul die Reihenfolge.</p>
+  </div>
+</div>
+<script>
+const KEY = "mod-designer-v1";
+const $ = id => document.getElementById(id);
+let modules = [];
+let cur = null;        // { m, isNew }
+let delArmed = false;
+let sampleFn = null;
+
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+
+function load() {
+  try { modules = JSON.parse(localStorage.getItem(KEY) || "[]"); } catch (e) { modules = []; }
+}
+function persist() {
+  try { localStorage.setItem(KEY, JSON.stringify(modules)); return true; } catch (e) { return false; }
+}
+function note(msg) { $("note").textContent = msg; }
+
+function showList() {
+  $("listView").classList.remove("hidden");
+  $("exportCard").classList.remove("hidden");
+  $("editView").classList.add("hidden");
+}
+function showEdit() {
+  $("listView").classList.add("hidden");
+  $("exportCard").classList.add("hidden");
+  $("editView").classList.remove("hidden");
+  window.scrollTo(0, 0);
+}
+
+const PREFS_KEY = "mod-designer-prefs";
+const DEFAULTS = { theme: "system", accent: "#b5562c", font: "16px", radius: "12px", view: "list", density: "normal", sort: "manual" };
+const OPTS = {
+  theme: [["system", "System"], ["light", "Hell"], ["dark", "Dunkel"]],
+  accent: [["#b5562c", "Kupfer"], ["#2f6fed", "Blau"], ["#2e9e6a", "Grün"], ["#8a5cf6", "Violett"], ["#d13b3b", "Rot"]],
+  font: [["14px", "Klein"], ["16px", "Normal"], ["18px", "Groß"]],
+  radius: [["4px", "Eckig"], ["12px", "Rund"], ["22px", "Sehr rund"]],
+  view: [["list", "Liste"], ["grid", "Kacheln"]],
+  density: [["normal", "Normal"], ["compact", "Kompakt"]],
+  sort: [["manual", "Manuell"], ["name", "Name"], ["cat", "Kategorie"], ["updated", "Zuletzt geändert"]]
+};
+const CATS_ALL = ["Alle", "HUD", "Utility", "Render", "Movement", "Player", "Inventar", "Sonstiges"];
+const TEMPLATES = {
+  coords: { name: "Koordinaten-Anzeige", cat: "HUD", desc: "Zeigt die XYZ-Koordinaten oben links an. Farbe per Einstellung wählbar.", key: "", settings: [{ name: "farbe", type: "color", def: "#ffffff" }] },
+  fps: { name: "FPS-Anzeige", cat: "HUD", desc: "Zeigt die aktuelle Bildrate oben rechts an.", key: "", settings: [{ name: "position", type: "text", def: "oben rechts" }] },
+  clock: { name: "Uhr im HUD", cat: "HUD", desc: "Zeigt die Uhrzeit unten rechts an.", key: "", settings: [{ name: "format24h", type: "boolean", def: "true" }] }
+};
+let prefs = { ...DEFAULTS };
+let filterCat = "Alle";
+let query = "";
+
+function loadPrefs() {
+  try { prefs = { ...DEFAULTS, ...JSON.parse(localStorage.getItem(PREFS_KEY) || "{}") }; }
+  catch (e) { prefs = { ...DEFAULTS }; }
+}
+function setPref(key, val) {
+  prefs[key] = val;
+  try { localStorage.setItem(PREFS_KEY, JSON.stringify(prefs)); } catch (e) {}
+  applyPrefs(); renderAllOpts(); renderList();
+}
+function applyPrefs() {
+  const root = document.documentElement;
+  const dark = prefs.theme === "dark" || (prefs.theme === "system" && matchMedia("(prefers-color-scheme: dark)").matches);
+  root.dataset.theme = prefs.theme === "system" ? "" : (dark ? "dark" : "light");
+  const compact = prefs.density === "compact";
+  root.style.setProperty("--accent", prefs.accent);
+  root.style.setProperty("--fs", prefs.font);
+  root.style.setProperty("--radius", prefs.radius);
+  root.style.setProperty("--pad", compact ? "9px" : "14px");
+  root.style.setProperty("--gap", compact ? "8px" : "12px");
+}
+function renderAllOpts() {
+  Object.keys(OPTS).forEach(key => {
+    const box = $("o_" + key);
+    box.innerHTML = "";
+    OPTS[key].forEach(([val, label]) => {
+      const b = document.createElement("button");
+      const on = String(prefs[key]) === val;
+      if (key === "accent") {
+        b.className = "sw" + (on ? " on" : "");
+        b.style.background = val;
+        b.title = label;
+        b.setAttribute("aria-label", label);
+      } else {
+        b.className = "opt" + (on ? " on" : "");
+        b.textContent = label;
+      }
+      b.onclick = () => setPref(key, val);
+      box.append(b);
+    });
+  });
+}
+function renderCatFilter() {
+  const box = $("catFilter");
+  box.innerHTML = "";
+  CATS_ALL.forEach(c => {
+    const b = document.createElement("button");
+    b.className = "opt" + (filterCat === c ? " on" : "");
+    b.textContent = c;
+    b.onclick = () => { filterCat = c; renderList(); };
+    box.append(b);
+  });
+}
+function visibleModules() {
+  let arr = modules.slice();
+  if (prefs.sort === "name") arr.sort((a, b) => a.name.localeCompare(b.name, "de"));
+  if (prefs.sort === "cat") arr.sort((a, b) => a.cat.localeCompare(b.cat, "de"));
+  if (prefs.sort === "updated") arr.sort((a, b) => (b.updated || 0) - (a.updated || 0));
+  const q = query.trim().toLowerCase();
+  return arr.filter(m =>
+    (filterCat === "Alle" || m.cat === filterCat) &&
+    (!q || (m.name + " " + m.desc).toLowerCase().includes(q)));
+}
+function renderList() {
+  const list = $("list");
+  list.innerHTML = "";
+  list.classList.toggle("grid", prefs.view === "grid");
+  $("empty").classList.toggle("hidden", modules.length > 0);
+  const shown = visibleModules();
+  $("noMatch").classList.toggle("hidden", modules.length === 0 || shown.length > 0);
+  renderCatFilter();
+  shown.forEach(m => {
+    const card = document.createElement("div");
+    card.className = "card row";
+    const left = document.createElement("div");
+    left.className = "item";
+    left.style.flex = "1";
+    left.onclick = () => openEdit(m, false);
+    const name = document.createElement("strong");
+    name.textContent = m.name || "Ohne Namen";
+    const chip = document.createElement("span");
+    chip.className = "chip";
+    chip.textContent = m.cat;
+    const state = document.createElement("span");
+    state.className = "chip";
+    state.textContent = m.on ? "aktiv" : "aus";
+    const desc = document.createElement("div");
+    desc.className = "muted";
+    desc.textContent = (m.desc || "").slice(0, 90);
+    left.append(name, chip, state, desc);
+    const sw = document.createElement("label");
+    sw.className = "switch";
+    const cb = document.createElement("input");
+    cb.type = "checkbox";
+    cb.checked = !!m.on;
+    cb.onchange = () => { m.on = cb.checked; persist(); renderList(); };
+    const sl = document.createElement("span");
+    sl.className = "slider";
+    sw.append(cb, sl);
+    card.append(left, sw);
+    list.append(card);
+  });
+}
+function moveCur(dir) {
+  if (!cur || cur.isNew) { note("Speichere das Modul zuerst."); return; }
+  const i = modules.indexOf(cur.m), j = i + dir;
+  if (i < 0 || j < 0 || j >= modules.length) return;
+  [modules[i], modules[j]] = [modules[j], modules[i]];
+  persist();
+  note(dir < 0 ? "Nach oben verschoben." : "Nach unten verschoben.");
+}
+function dupCur() {
+  if (!cur || cur.isNew) { note("Speichere das Modul zuerst."); return; }
+  collect();
+  const copy = JSON.parse(JSON.stringify(cur.m));
+  copy.id = uid();
+  copy.name = copy.name + " (Kopie)";
+  copy.updated = Date.now();
+  modules.splice(modules.indexOf(cur.m) + 1, 0, copy);
+  persist();
+  note("Kopie angelegt.");
+  openEdit(copy, false);
+}
+function applyTemplate() {
+  const t = TEMPLATES[$("f_tpl").value];
+  if (!t) return;
+  $("f_name").value = t.name;
+  $("f_cat").value = t.cat;
+  $("f_desc").value = t.desc;
+  $("f_key").value = t.key;
+  $("f_settings").value = t.settings.map(s => `${s.name} | ${s.type} | ${s.def}`).join("\n");
+}
+function importModules() {
+  try {
+    const arr = JSON.parse($("impBox").value);
+    if (!Array.isArray(arr)) throw new Error("kein Array");
+    let n = 0;
+    arr.forEach(m => {
+      if (m && typeof m.name === "string") {
+        m.id = uid();
+        m.settings = Array.isArray(m.settings) ? m.settings : [];
+        modules.push(m);
+        n++;
+      }
+    });
+    persist();
+    renderList();
+    $("impBox").value = "";
+    note(n + " Module importiert.");
+  } catch (e) { note("Das sieht nicht nach einem Export aus."); }
+}
+
+function openEdit(m, isNew) {
+  cur = { m, isNew };
+  delArmed = false;
+  $("f_tpl").value = "";
+  $("delBtn").textContent = "Löschen";
+  $("f_name").value = m.name || "";
+  $("f_cat").value = m.cat || "HUD";
+  $("f_desc").value = m.desc || "";
+  $("f_key").value = m.key || "";
+  $("f_settings").value = (m.settings || []).map(s => `${s.name} | ${s.type} | ${s.def}`).join("\n");
+  $("f_on").checked = !!m.on;
+  $("code").textContent = m.code || "";
+  $("codeBox").classList.toggle("hidden", !m.code);
+  $("genStatus").textContent = "";
+  showEdit();
+}
+
+function collect() {
+  const m = cur.m;
+  m.name = $("f_name").value.trim() || "Neues Modul";
+  m.cat = $("f_cat").value;
+  m.desc = $("f_desc").value.trim();
+  m.key = $("f_key").value.trim();
+  m.on = $("f_on").checked;
+  m.updated = Date.now();
+  m.settings = $("f_settings").value.split("\n")
+    .map(line => line.split("|").map(x => x.trim()))
+    .filter(p => p[0])
+    .map(([name, type = "text", def = ""]) => ({ name, type, def }));
+}
+
+$("newBtn").onclick = () => openEdit({ id: uid(), name: "", cat: "HUD", desc: "", key: "", settings: [], on: false, code: "" }, true);
+$("backBtn").onclick = () => { showList(); renderList(); note(cur && cur.isNew ? "Neues Modul wurde nicht gespeichert." : ""); };
+
+$("saveBtn").onclick = () => {
+  collect();
+  if (cur.isNew && !modules.includes(cur.m)) modules.push(cur.m);
+  cur.isNew = false;
+  const ok = persist();
+  renderList();
+  showList();
+  note(ok ? "Gespeichert." : "Konnte nicht im Browser speichern.");
+};
+
+$("delBtn").onclick = () => {
+  if (!delArmed) {
+    delArmed = true;
+    $("delBtn").textContent = "Wirklich löschen?";
+    return;
+  }
+  modules = modules.filter(x => x !== cur.m);
+  persist();
+  delArmed = false;
+  renderList();
+  showList();
+  note("Modul gelöscht.");
+};
+
+$("exportBtn").onclick = () => {
+  const b = $("exportBox");
+  b.textContent = JSON.stringify(modules, null, 2);
+  b.classList.remove("hidden");
+};
+
+function buildPrompt(m) {
+  const settings = m.settings.map(s => `- ${s.name} (Typ: ${s.type}, Standard: ${s.def})`).join("\n") || "- keine";
+  return `Erzeuge ein Modul für einen Fabric-basierten Minecraft-Java-Client.
+Die Basisklasse heißt Module mit den Feldern name, category und enabled, der Methode addSetting(name, type, default) und den Hooks onEnable(), onDisable() und onTick(). Nutze Fabric-API-Events, wo nötig.
+
+Modulname: ${m.name}
+Kategorie: ${m.cat}
+Beschreibung: ${m.desc}
+Tastenbelegung: ${m.key || "keine"}
+Einstellungen:
+${settings}
+
+Regeln:
+- Antworte NUR mit einem einzigen Java-Codeblock, ohne Text davor oder danach.
+- Erzeuge keine Funktionen, die auf Multiplayer-Servern einen unfairen Vorteil verschaffen (z. B. Fliegen, Killaura, X-Ray) oder Anti-Cheat umgehen. Wenn die Beschreibung darauf zielt, baue stattdessen eine harmlose Variante (z. B. Anzeige oder Komfortfunktion) und erkläre das in einem Kommentar am Anfang des Codes.`;
+}
+
+const AI_KEY = "mod-designer-apikey";
+const MODEL = "claude-sonnet-5-5";
+function getApiKey() { try { return localStorage.getItem(AI_KEY) || ""; } catch (e) { return ""; } }
+async function hasAI() {
+  if (window.claude && window.claude.use) {
+    try { sampleFn = await window.claude.use("sample"); if (sampleFn) return true; } catch (e) {}
+  }
+  return !!getApiKey();
+}
+async function askAI(prompt) {
+  if (sampleFn) { const r = await sampleFn(prompt); return (r && r.text) || ""; }
+  const res = await fetch("https://api.anthropic.com/v1/messages", {
+    method: "POST",
+    headers: {
+      "content-type": "application/json",
+      "x-api-key": getApiKey(),
+      "anthropic-version": "2023-06-01",
+      "anthropic-dangerous-direct-browser-access": "true"
+    },
+    body: JSON.stringify({ model: MODEL, max_tokens: 4000, messages: [{ role: "user", content: prompt }] })
+  });
+  if (!res.ok) throw { code: res.status === 401 ? "not_granted" : res.status === 429 ? "rate_limited" : "error" };
+  const data = await res.json();
+  return (data.content || []).map(b => b.text || "").join("");
+}
+
+function setGen(msg) { $("genStatus").textContent = msg; }
+
+$("genBtn").onclick = async () => {
+  collect();
+  if (!cur.m.desc) { setGen("Bitte zuerst beschreiben, was das Modul tun soll."); return; }
+  if (!(await hasAI())) { setGen("Bitte zuerst unten deinen API-Schlüssel eintragen."); return; }
+
+  $("genBtn").disabled = true;
+  setGen("Code wird erzeugt. Das kann einen Moment dauern.");
+  try {
+    const txt = await askAI(buildPrompt(cur.m));
+    const match = txt.match(/```(?:java)?\s*\n([\s\S]*?)```/);
+    const code = (match ? match[1] : txt).trim();
+    cur.m.code = code;
+    $("code").textContent = code;
+    $("codeBox").classList.remove("hidden");
+    setGen("Fertig. Vergiss nicht, das Modul zu speichern.");
+  } catch (e) {
+    const c = e && e.code;
+    setGen(c === "not_granted" ? "Der KI-Zugriff wurde nicht erlaubt."
+      : c === "rate_limited" ? "Zu viele Anfragen. Bitte kurz warten."
+      : "Die Erzeugung hat nicht geklappt. Bitte erneut versuchen.");
+  } finally {
+    $("genBtn").disabled = false;
+  }
+};
+
+$("copyBtn").onclick = async () => {
+  const text = (cur && cur.m.code) || "";
+  try {
+    await navigator.clipboard.writeText(text);
+    note("Code kopiert.");
+  } catch (e) {
+    const range = document.createRange();
+    range.selectNodeContents($("code"));
+    const sel = window.getSelection();
+    sel.removeAllRanges();
+    sel.addRange(range);
+    note("Markiere den Code und kopiere ihn manuell.");
+  }
+};
+
+$("setBtn").onclick = () => { renderAllOpts(); $("sheet").classList.remove("hidden"); };
+$("closeSet").onclick = () => $("sheet").classList.add("hidden");
+$("sheet").onclick = e => { if (e.target.id === "sheet") $("sheet").classList.add("hidden"); };
+$("search").oninput = e => { query = e.target.value; renderList(); };
+$("upBtn").onclick = () => moveCur(-1);
+$("downBtn").onclick = () => moveCur(1);
+$("dupBtn").onclick = dupCur;
+$("f_tpl").onchange = applyTemplate;
+$("impBtn").onclick = importModules;
+matchMedia("(prefers-color-scheme: dark)").addEventListener?.("change", () => { applyPrefs(); });
+
+loadPrefs();
+applyPrefs();
+$("keySave").onclick = () => {
+  try {
+    localStorage.setItem(AI_KEY, $("apiKey").value.trim());
+    $("apiKey").value = "";
+    $("keyState").textContent = "Gespeichert.";
+  } catch (e) { $("keyState").textContent = "Konnte nicht speichern."; }
+};
+load();
+renderList();
+showList();
+$("keyState").textContent = getApiKey() ? "Schlüssel ist hinterlegt." : "Noch kein Schlüssel.";
+</script>
+</body>
+</html>
